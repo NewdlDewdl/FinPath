@@ -14,6 +14,24 @@ interface DecisionComparisonProps {
   factors: string[];
 }
 
+// Helper to calculate savings
+function calculateSavings(options: ComparisonOption[], aiRecommendation: string): number {
+  if (!options || options.length < 2) return 0;
+
+  const recommended = options.find(opt => opt.name === aiRecommendation);
+  if (!recommended) return 0;
+
+  // Find the most expensive option
+  const mostExpensive = options.reduce((max, opt) =>
+    opt.fiveYearTotal > max.fiveYearTotal ? opt : max
+  , options[0]);
+
+  // Calculate 5-year savings
+  const savings = mostExpensive.fiveYearTotal - recommended.fiveYearTotal;
+
+  return Math.abs(savings);
+}
+
 export default function DecisionComparison({
   question,
   options,
@@ -33,6 +51,9 @@ export default function DecisionComparison({
     console.log("DecisionComparison: No options available, showing fallback");
     return <div className="text-center text-muted-foreground">No comparison data available</div>;
   }
+
+  // Calculate savings
+  const savings = calculateSavings(options, aiRecommendation);
 
   return (
     <div className="space-y-6">
@@ -179,6 +200,47 @@ export default function DecisionComparison({
           </motion.div>
         ))}
       </div>
+
+      {/* Savings Callout - Only show if there are actual savings */}
+      {savings > 0 && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ delay: 0.6, duration: 0.6, type: "spring" }}
+        >
+          <Card className="p-6 bg-gradient-to-br from-green-500/10 via-green-400/5 to-emerald-500/10 border-green-500/30">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <motion.div
+                  className="p-3 bg-green-500/20 rounded-full"
+                  animate={{ rotate: [0, 5, -5, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                >
+                  <TrendingUp className="w-8 h-8 text-green-600" />
+                </motion.div>
+                <div>
+                  <h3 className="text-lg font-semibold text-green-700 dark:text-green-400">
+                    You Could Save
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    By choosing the recommended option
+                  </p>
+                </div>
+              </div>
+              <motion.div
+                className="text-center"
+                animate={{ scale: [1, 1.05, 1] }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                <div className="text-4xl font-bold text-green-600 dark:text-green-400">
+                  ${savings.toLocaleString()}
+                </div>
+                <div className="text-sm text-muted-foreground">over 5 years</div>
+              </motion.div>
+            </div>
+          </Card>
+        </motion.div>
+      )}
 
       {/* AI Recommendation */}
       <motion.div

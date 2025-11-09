@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Circle, TrendingUp, Calendar, Target } from "lucide-react";
+import { CheckCircle2, Circle, TrendingUp, Calendar, Target, Trophy, Zap, Star, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 
 interface Milestone {
   id: string;
@@ -38,10 +39,85 @@ export default function VisualTimelineTop({
     m.tasks.every((t) => t.completed)
   ).length;
 
+  // Track celebration milestones
+  const [showCelebration, setShowCelebration] = useState(false);
+  const [celebrationMessage, setCelebrationMessage] = useState("");
+  const [celebrationIcon, setCelebrationIcon] = useState<React.ReactNode>(null);
+
+  // Check for milestone celebrations
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const celebratedKey = 'finpath-celebrated-milestones';
+    const celebrated = JSON.parse(localStorage.getItem(celebratedKey) || '{}');
+
+    let shouldCelebrate = false;
+    let message = "";
+    let icon = null;
+
+    if (progressPercentage >= 100 && !celebrated['100']) {
+      shouldCelebrate = true;
+      message = "Journey Complete! You're ready for your next chapter!";
+      icon = <Trophy className="w-8 h-8 text-yellow-500" />;
+      celebrated['100'] = true;
+    } else if (progressPercentage >= 75 && !celebrated['75']) {
+      shouldCelebrate = true;
+      message = "Amazing Progress! You're almost there!";
+      icon = <Star className="w-8 h-8 text-purple-500" />;
+      celebrated['75'] = true;
+    } else if (progressPercentage >= 50 && !celebrated['50']) {
+      shouldCelebrate = true;
+      message = "Halfway There! Keep up the momentum!";
+      icon = <Zap className="w-8 h-8 text-blue-500" />;
+      celebrated['50'] = true;
+    } else if (progressPercentage >= 25 && !celebrated['25']) {
+      shouldCelebrate = true;
+      message = "Great Start! You're making real progress!";
+      icon = <Sparkles className="w-8 h-8 text-green-500" />;
+      celebrated['25'] = true;
+    }
+
+    if (shouldCelebrate) {
+      localStorage.setItem(celebratedKey, JSON.stringify(celebrated));
+      setCelebrationMessage(message);
+      setCelebrationIcon(icon);
+      setShowCelebration(true);
+
+      // Auto-hide after 5 seconds
+      setTimeout(() => setShowCelebration(false), 5000);
+    }
+  }, [progressPercentage]);
+
   return (
-    <Card className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-primary/10 border-primary/20 mb-6">
-      <div className="p-6">
-        {/* Header */}
+    <>
+      {/* Celebration Toast */}
+      {showCelebration && (
+        <motion.div
+          initial={{ opacity: 0, y: -100, scale: 0.8 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -50, scale: 0.9 }}
+          transition={{ type: "spring", duration: 0.6 }}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-full mx-4"
+        >
+          <Card className="p-4 bg-gradient-to-br from-primary/20 to-primary/5 border-primary shadow-2xl">
+            <div className="flex items-center gap-3">
+              <motion.div
+                animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.2, 1] }}
+                transition={{ duration: 0.5, repeat: 3 }}
+              >
+                {celebrationIcon}
+              </motion.div>
+              <div className="flex-1">
+                <p className="font-bold text-lg">{celebrationMessage}</p>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
+      )}
+
+      <Card className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-primary/10 border-primary/20 mb-6">
+        <div className="p-6">
+          {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
           <div>
             <h2 className="text-2xl font-bold flex items-center gap-2">
@@ -83,7 +159,7 @@ export default function VisualTimelineTop({
         <div className="relative">
           {/* Desktop: Horizontal Timeline */}
           <div className="hidden md:block">
-            <div className="flex items-center gap-2 overflow-x-auto pb-4">
+            <div className="flex items-center justify-center gap-2 overflow-x-auto pb-4">
               {milestones.map((milestone, index) => {
                 const isCompleted = milestone.tasks.every((t) => t.completed);
                 const isInProgress =
@@ -223,6 +299,7 @@ export default function VisualTimelineTop({
         )}
       </div>
     </Card>
+    </>
   );
 }
 
