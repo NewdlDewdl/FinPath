@@ -65,12 +65,6 @@ export default function AuthModal({ open, onClose, onSuccess }: AuthModalProps) 
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
-        options: {
-          // If remember me is checked, session persists for 30 days, else 7 days (default)
-          ...(rememberMe && {
-            persistSession: true,
-          }),
-        },
       });
 
       if (error) throw error;

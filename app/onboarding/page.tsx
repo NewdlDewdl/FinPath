@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import LifeTransitionQuiz from "@/components/LifeTransitionQuiz";
 import { UserProfile } from "@/lib/types";
 import { Loader2, Sparkles } from "lucide-react";
@@ -77,7 +78,10 @@ export default function OnboardingPage() {
     } catch (error) {
       console.error("Error generating roadmap:", error);
       const errorMessage = error instanceof Error ? error.message : "Failed to generate your roadmap. Please try again.";
-      alert(errorMessage);
+      toast.error("Failed to generate roadmap", {
+        description: errorMessage,
+        duration: 5000,
+      });
       setIsGenerating(false);
     }
   };

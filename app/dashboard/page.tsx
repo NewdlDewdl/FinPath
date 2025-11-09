@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import FinancialTimeline from "@/components/FinancialTimeline";
 import VisualTimelineTop from "@/components/VisualTimelineTop";
 import DecisionComparison from "@/components/DecisionComparison";
@@ -13,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FinancialRoadmap, UserProfile, DecisionComparison as DecisionComparisonType } from "@/lib/types";
 import { LIFE_TRANSITION_CONTEXTS } from "@/lib/ai-prompts";
+import { getPersonalizedResources } from "@/lib/link-helpers";
 import {
   Sparkles,
   DollarSign,
@@ -25,6 +27,9 @@ import {
 } from "lucide-react";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import Header from "@/components/Header";
+import ComplianceDisclaimer from "@/components/ComplianceDisclaimer";
+import SocialProof from "@/components/SocialProof";
+import { DashboardSkeleton, ComparisonSkeleton } from "@/components/LoadingSkeleton";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -36,6 +41,7 @@ export default function DashboardPage() {
   const [editedProfile, setEditedProfile] = useState<UserProfile | null>(null);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isGeneratingTip, setIsGeneratingTip] = useState(false);
+  const [taskCompletions, setTaskCompletions] = useState<Record<string, Record<number, boolean>>>({});
   const timelineRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -141,6 +147,10 @@ export default function DashboardPage() {
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  const handleTaskCompletionChange = (completions: Record<string, Record<number, boolean>>) => {
+    setTaskCompletions(completions);
   };
 
   const handleGenerateComparison = async () => {
@@ -416,7 +426,14 @@ export default function DashboardPage() {
       setComparison(data.data || data);
     } catch (error) {
       console.error("Error generating comparison:", error);
-      alert("Failed to generate comparison. This feature requires a custom roadmap generated via the AI (not a sample persona). Please try creating a custom roadmap from the onboarding page.");
+      toast.error("Failed to generate comparison", {
+        description: "This feature requires a custom roadmap generated via AI, not a sample persona.",
+        action: {
+          label: "Create Custom Roadmap",
+          onClick: () => router.push("/onboarding"),
+        },
+        duration: 6000,
+      });
     } finally {
       setIsLoadingComparison(false);
     }
@@ -459,6 +476,10 @@ export default function DashboardPage() {
 
       console.log('New roadmap generated:', newRoadmap);
 
+      // CRITICAL FIX: Preserve existing task completion state
+      // Get existing completions from localStorage
+      const existingCompletions = localStorage.getItem("finpath-task-completions");
+
       // Update roadmap with new data
       setRoadmap(newRoadmap);
       setProfile(editedProfile);
@@ -466,6 +487,10 @@ export default function DashboardPage() {
       // Save to localStorage
       localStorage.setItem("finpath-roadmap", JSON.stringify(newRoadmap));
       localStorage.setItem("finpath-profile", JSON.stringify(editedProfile));
+
+      // IMPORTANT: Don't clear task completions!
+      // The existing completions in localStorage will be preserved
+      // FinancialTimeline component will read them on next render
 
       // Close modal
       setShowEditModal(false);
@@ -480,19 +505,28 @@ export default function DashboardPage() {
         });
       }
 
-      // Visual feedback
-      alert(`✅ Roadmap regenerated successfully!\n\nUpdated with:\n- Income: $${editedProfile.income.toLocaleString()}\n- Location: ${editedProfile.location}\n- Timeline: ${editedProfile.timeline}${customQuestion ? '\n- Custom question addressed in insights' : ''}`);
+      // Visual feedback with toast
+      toast.success("Roadmap regenerated successfully!", {
+        description: `Updated with: ${editedProfile.income.toLocaleString()} income, ${editedProfile.location}, ${editedProfile.timeline} timeline${customQuestion ? '. Custom question addressed in insights' : ''}. Your completed tasks were preserved!`,
+        duration: 5000,
+      });
     } catch (error) {
       console.error("Failed to regenerate:", error);
-      alert(`❌ Failed to regenerate roadmap.\n\nError: ${error instanceof Error ? error.message : 'Unknown error'}\n\nPlease check:\n- OpenAI API key is configured\n- Internet connection\n- Try again in a moment`);
+      toast.error("Failed to regenerate roadmap", {
+        description: error instanceof Error ? error.message : "Please check your OpenAI API key and internet connection, then try again.",
+        duration: 6000,
+      });
       setIsRegenerating(false);
     }
   };
 
   if (!roadmap || !profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted">
+        <Header />
+        <div className="container mx-auto px-4 py-8">
+          <DashboardSkeleton />
+        </div>
       </div>
     );
   }
@@ -510,7 +544,14 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold">
-                Welcome back, {profile.name}!
+                {(() => {
+                  const hasVisited = localStorage.getItem('finpath-has-visited');
+                  if (!hasVisited) {
+                    localStorage.setItem('finpath-has-visited', 'true');
+                    return `Welcome, ${profile.name}!`;
+                  }
+                  return `Welcome back, ${profile.name}!`;
+                })()}
               </h1>
               <p className="text-muted-foreground mt-1">
                 {transitionContext?.title || "Your Financial Journey"}
@@ -525,6 +566,9 @@ export default function DashboardPage() {
       </div>
 
       <div className="container mx-auto px-4 py-8">
+        {/* Social Proof */}
+        <SocialProof transitionType={roadmap?.transition} />
+
         <div className="grid lg:grid-cols-3 gap-6 mb-8">
           {/* Stats Cards */}
           <Card className="p-6">
@@ -624,7 +668,13 @@ export default function DashboardPage() {
             {/* Visual Timeline at Top */}
             {roadmap?.milestones && roadmap.milestones.length > 0 && (
               <VisualTimelineTop
-                milestones={roadmap.milestones}
+                milestones={roadmap.milestones.map(milestone => ({
+                  ...milestone,
+                  tasks: milestone.tasks.map((task, idx) => ({
+                    ...task,
+                    completed: taskCompletions[milestone.id]?.[idx] ?? task.completed
+                  }))
+                }))}
                 transitionType={profile?.transition || "Financial Goal"}
                 timeline={profile?.timeline || "12 months"}
                 onMilestoneClick={scrollToMilestone}
@@ -642,11 +692,11 @@ export default function DashboardPage() {
                   );
 
                   const categoryInfo = [
-                    { key: 'planning', color: 'bg-blue-500', label: 'Planning & Research' },
-                    { key: 'savings', color: 'bg-green-500', label: 'Savings Goals' },
-                    { key: 'action', color: 'bg-purple-500', label: 'Action Items' },
-                    { key: 'protection', color: 'bg-orange-500', label: 'Protection & Insurance' },
-                    { key: 'education', color: 'bg-pink-500', label: 'Education & Learning' },
+                    { key: 'planning' as const, color: 'bg-blue-500', label: 'Planning & Research' },
+                    { key: 'savings' as const, color: 'bg-green-500', label: 'Savings Goals' },
+                    { key: 'action' as const, color: 'bg-purple-500', label: 'Action Items' },
+                    { key: 'protection' as const, color: 'bg-orange-500', label: 'Protection & Insurance' },
+                    { key: 'education' as const, color: 'bg-pink-500', label: 'Education & Learning' },
                   ];
 
                   // Only show categories that exist in current roadmap
@@ -670,8 +720,10 @@ export default function DashboardPage() {
 
             {/* Existing Financial Timeline */}
             <div ref={timelineRef}>
-              <FinancialTimeline 
-                milestones={roadmap?.milestones || []} 
+              <FinancialTimeline
+                key={`timeline-${roadmap?.milestones?.length || 0}`}
+                milestones={roadmap?.milestones || []}
+                onTaskCompletionChange={handleTaskCompletionChange}
                 userProfile={profile ? {
                   name: profile.name,
                   age: profile.age,
@@ -694,21 +746,39 @@ export default function DashboardPage() {
                   variant="outline"
                   size="sm"
                   onClick={async () => {
-                    if (!profile || isGeneratingTip) return; // Prevent concurrent calls
+                    // Guard: Prevent concurrent calls
+                    if (!profile || isGeneratingTip) {
+                      console.log('Tip generation blocked: ', { profile: !!profile, isGeneratingTip });
+                      return;
+                    }
 
                     setIsGeneratingTip(true);
+                    let timeoutId: NodeJS.Timeout | null = null;
 
                     try {
                       const tipElement = document.getElementById('financial-tip-text');
                       if (!tipElement) {
+                        console.error('Tip element not found');
                         setIsGeneratingTip(false);
                         return;
                       }
 
+                      // Save original tip in case of error
+                      const originalTip = tipElement.textContent || '';
+
                       // Show loading state
-                      const originalTip = tipElement.textContent;
                       tipElement.textContent = "🤖 AI is generating a personalized tip for you...";
                       tipElement.className = "text-muted-foreground leading-relaxed italic animate-pulse";
+
+                      // Set a safety timeout (10 seconds max)
+                      timeoutId = setTimeout(() => {
+                        console.error('Tip generation timeout');
+                        if (tipElement) {
+                          tipElement.className = "text-muted-foreground leading-relaxed";
+                          tipElement.textContent = originalTip;
+                        }
+                        setIsGeneratingTip(false);
+                      }, 10000);
 
                       // Call OpenAI to generate tip
                       const response = await fetch("/api/generate-roadmap", {
@@ -717,7 +787,15 @@ export default function DashboardPage() {
                         body: JSON.stringify(profile),
                       });
 
-                      if (!response.ok) throw new Error("Failed to generate tip");
+                      // Clear timeout if request completed
+                      if (timeoutId) {
+                        clearTimeout(timeoutId);
+                        timeoutId = null;
+                      }
+
+                      if (!response.ok) {
+                        throw new Error(`API returned ${response.status}`);
+                      }
 
                       const result = await response.json();
                       const newRoadmap = result.data || result;
@@ -728,19 +806,24 @@ export default function DashboardPage() {
                           Math.floor(Math.random() * newRoadmap.keyInsights.length)
                         ] || "Keep making progress on your financial goals!";
 
-                      // Animate tip change
+                      // Update tip with animation
                       tipElement.className = "text-muted-foreground leading-relaxed";
                       tipElement.textContent = randomTip;
 
                       // Brief success animation
+                      tipElement.style.transition = "transform 0.2s";
+                      tipElement.style.transform = "scale(1.02)";
                       setTimeout(() => {
-                        tipElement.style.transform = "scale(1.02)";
-                        setTimeout(() => {
-                          tipElement.style.transform = "scale(1)";
-                        }, 200);
-                      }, 100);
+                        tipElement.style.transform = "scale(1)";
+                      }, 200);
 
                     } catch (error) {
+                      // Clear timeout on error
+                      if (timeoutId) {
+                        clearTimeout(timeoutId);
+                        timeoutId = null;
+                      }
+
                       console.error("Failed to generate tip:", error);
                       const tipElement = document.getElementById('financial-tip-text');
                       if (tipElement) {
@@ -748,10 +831,11 @@ export default function DashboardPage() {
                         tipElement.textContent = "Unable to generate new tip. Using OpenAI API requires configuration. You can still use the existing insights above!";
                       }
                     } finally {
-                      // Always re-enable button after delay
+                      // CRITICAL: Always re-enable button
+                      // Use longer delay to prevent rapid re-clicking
                       setTimeout(() => {
                         setIsGeneratingTip(false);
-                      }, 1000);
+                      }, 1500);
                     }
                   }}
                   disabled={isGeneratingTip}
@@ -780,71 +864,7 @@ export default function DashboardPage() {
 
           <TabsContent value="compare" className="space-y-6">
             {isLoadingComparison ? (
-              <div className="space-y-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="text-center mb-8"
-                >
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-                    className="inline-block mb-4"
-                  >
-                    <Sparkles className="w-10 h-10 text-primary" />
-                  </motion.div>
-                  <h3 className="text-xl font-semibold mb-2">
-                    AI is analyzing your options...
-                  </h3>
-                  <p className="text-muted-foreground mb-2">
-                    Our AI is comparing costs, benefits, and long-term impacts based on your
-                    specific situation: {profile?.location}, ${profile?.income?.toLocaleString()} income.
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    This uses GPT-4o to generate personalized financial analysis in real-time.
-                  </p>
-                </motion.div>
-
-                {/* Comparison Skeleton */}
-                <div className="grid md:grid-cols-2 gap-6">
-                  {[1, 2].map((i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, x: i === 1 ? -20 : 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.2 + i * 0.1 }}
-                    >
-                      <Card className="p-6 space-y-4">
-                        <Skeleton className="h-6 w-32" />
-                        <div className="space-y-3">
-                          <Skeleton className="h-4 w-full" />
-                          <Skeleton className="h-4 w-24" />
-                          <Skeleton className="h-4 w-full" />
-                          <Skeleton className="h-4 w-32" />
-                        </div>
-                        <div className="border-t pt-4 space-y-2">
-                          <Skeleton className="h-4 w-20" />
-                          <Skeleton className="h-3 w-full" />
-                          <Skeleton className="h-3 w-5/6" />
-                          <Skeleton className="h-3 w-4/6" />
-                        </div>
-                      </Card>
-                    </motion.div>
-                  ))}
-                </div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 }}
-                >
-                  <Card className="p-6">
-                    <Skeleton className="h-5 w-48 mb-3" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-3/4 mt-2" />
-                  </Card>
-                </motion.div>
-              </div>
+              <ComparisonSkeleton />
             ) : !comparison || !comparison.options || comparison.options.length === 0 ? (
               <Card className="p-12 text-center">
                 <Calculator className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
@@ -881,287 +901,191 @@ export default function DashboardPage() {
               <div className="p-6">
                 <h3 className="text-lg font-semibold mb-4">Financial Resources & Tools</h3>
                 <p className="text-sm text-muted-foreground mb-6">
-                  All the calculators, guides, and tools you need for your {profile?.transition || "financial journey"}.
+                  Personalized calculators, guides, and tools for your financial journey.
                 </p>
 
-                {/* Calculators Section */}
-                <div className="mb-8">
-                  <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                    🧮 Calculators
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <a
-                      href="https://www.nerdwallet.com/mortgages/mortgage-calculator"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Mortgage Calculator</div>
-                        <div className="text-xs text-muted-foreground">Calculate monthly payments</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
+                {(() => {
+                  const resources = getPersonalizedResources(profile || undefined);
 
-                    <a
-                      href="https://www.nerdwallet.com/mortgages/how-much-house-can-i-afford/calculate-debt-to-income-ratio"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Debt-to-Income Calculator</div>
-                        <div className="text-xs text-muted-foreground">Check your DTI ratio</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.nerdwallet.com/article/finance/nerdwallet-budget-calculator"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Budget Calculator</div>
-                        <div className="text-xs text-muted-foreground">Plan your monthly budget</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.bankrate.com/banking/savings/savings-calculator/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Savings Calculator</div>
-                        <div className="text-xs text-muted-foreground">Calculate compound growth</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-                  </div>
-                </div>
-
-                {/* Insurance Section */}
-                <div className="mb-8">
-                  <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                    🛡️ Insurance
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <a
-                      href="https://www.policygenius.com/life-insurance/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Life Insurance Quotes</div>
-                        <div className="text-xs text-muted-foreground">Compare policies</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.healthcare.gov/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Health Insurance</div>
-                        <div className="text-xs text-muted-foreground">Find coverage options</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.policygenius.com/disability-insurance/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Disability Insurance</div>
-                        <div className="text-xs text-muted-foreground">Protect your income</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-                  </div>
-                </div>
-
-                {/* Savings & Banking Section */}
-                <div className="mb-8">
-                  <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                    💰 Savings & Banking
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <a
-                      href="https://www.nerdwallet.com/best/banking/high-yield-online-savings-accounts"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">High-Yield Savings Accounts</div>
-                        <div className="text-xs text-muted-foreground">Best rates compared</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.bankrate.com/banking/savings/how-to-set-up-automatic-savings/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Automatic Savings Guide</div>
-                        <div className="text-xs text-muted-foreground">Set up transfers</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.savingforcollege.com/compare-529-plans"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">529 College Savings Plans</div>
-                        <div className="text-xs text-muted-foreground">Compare by state</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-                  </div>
-                </div>
-
-                {/* Credit & Loans Section */}
-                <div className="mb-8">
-                  <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                    📊 Credit & Loans
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <a
-                      href="https://www.annualcreditreport.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Free Credit Report</div>
-                        <div className="text-xs text-muted-foreground">Official annual report</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.creditkarma.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Free Credit Score</div>
-                        <div className="text-xs text-muted-foreground">Monitor your credit</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-
-                    <a
-                      href="https://www.nerdwallet.com/mortgages/mortgage-rates"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex-1">
-                        <div className="text-sm font-medium group-hover:text-primary">Mortgage Rates</div>
-                        <div className="text-xs text-muted-foreground">Compare lenders</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                    </a>
-                  </div>
-                </div>
-
-                {/* Real Estate & Home Section */}
-                {(profile?.transition?.toLowerCase().includes('home') ||
-                  profile?.transition?.toLowerCase().includes('buy')) && (
-                  <div className="mb-8">
-                    <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                      🏠 Real Estate & Home
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <a
-                        href="https://www.realtor.com/realestateagents"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                      >
-                        <div className="flex-1">
-                          <div className="text-sm font-medium group-hover:text-primary">Find a Real Estate Agent</div>
-                          <div className="text-xs text-muted-foreground">Local agent directory</div>
+                  return (
+                    <>
+                      {/* Calculators Section */}
+                      {resources.calculators.length > 0 && (
+                        <div className="mb-8">
+                          <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                            🧮 Calculators
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {resources.calculators.map((link, idx) => (
+                              <a
+                                key={idx}
+                                href={link!.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
+                              >
+                                <div className="flex-1">
+                                  <div className="text-sm font-medium group-hover:text-primary flex items-center gap-2">
+                                    <span>{link!.icon}</span>
+                                    {link!.text}
+                                  </div>
+                                </div>
+                                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                              </a>
+                            ))}
+                          </div>
                         </div>
-                        <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                      </a>
+                      )}
 
-                      <a
-                        href="https://www.nachi.org/find-an-inspector"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                      >
-                        <div className="flex-1">
-                          <div className="text-sm font-medium group-hover:text-primary">Find a Home Inspector</div>
-                          <div className="text-xs text-muted-foreground">Certified inspectors</div>
+                      {/* Insurance Section */}
+                      {resources.insurance.length > 0 && (
+                        <div className="mb-8">
+                          <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                            🛡️ Insurance
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {resources.insurance.map((link, idx) => (
+                              <a
+                                key={idx}
+                                href={link!.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
+                              >
+                                <div className="flex-1">
+                                  <div className="text-sm font-medium group-hover:text-primary flex items-center gap-2">
+                                    <span>{link!.icon}</span>
+                                    {link!.text}
+                                  </div>
+                                </div>
+                                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                              </a>
+                            ))}
+                          </div>
                         </div>
-                        <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                      </a>
-                    </div>
-                  </div>
-                )}
+                      )}
 
-                {/* Childcare Section - Conditional */}
-                {(profile?.transition?.toLowerCase().includes('baby') ||
-                  profile?.transition?.toLowerCase().includes('parent')) && (
-                  <div>
-                    <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                      👶 Childcare
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <a
-                        href="https://www.care.com/c/daycare-near-me/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                      >
-                        <div className="flex-1">
-                          <div className="text-sm font-medium group-hover:text-primary">Find Daycare</div>
-                          <div className="text-xs text-muted-foreground">Search near you</div>
+                      {/* Savings & Banking Section */}
+                      {resources.savings.length > 0 && (
+                        <div className="mb-8">
+                          <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                            💰 Savings & Banking
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {resources.savings.map((link, idx) => (
+                              <a
+                                key={idx}
+                                href={link!.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
+                              >
+                                <div className="flex-1">
+                                  <div className="text-sm font-medium group-hover:text-primary flex items-center gap-2">
+                                    <span>{link!.icon}</span>
+                                    {link!.text}
+                                  </div>
+                                </div>
+                                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                              </a>
+                            ))}
+                          </div>
                         </div>
-                        <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                      </a>
+                      )}
 
-                      <a
-                        href="https://www.care.com/nannies"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-                      >
-                        <div className="flex-1">
-                          <div className="text-sm font-medium group-hover:text-primary">Find Nannies</div>
-                          <div className="text-xs text-muted-foreground">Hire caregivers</div>
+                      {/* Credit & Loans Section */}
+                      {resources.credit.length > 0 && (
+                        <div className="mb-8">
+                          <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                            📊 Credit & Loans
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {resources.credit.map((link, idx) => (
+                              <a
+                                key={idx}
+                                href={link!.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
+                              >
+                                <div className="flex-1">
+                                  <div className="text-sm font-medium group-hover:text-primary flex items-center gap-2">
+                                    <span>{link!.icon}</span>
+                                    {link!.text}
+                                  </div>
+                                </div>
+                                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                              </a>
+                            ))}
+                          </div>
                         </div>
-                        <ExternalLink className="w-4 h-4 text-muted-foreground" />
-                      </a>
-                    </div>
-                  </div>
-                )}
+                      )}
+
+                      {/* Real Estate - Conditional */}
+                      {resources.realEstate && resources.realEstate.length > 0 && (
+                        <div className="mb-8">
+                          <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                            🏠 Real Estate & Home
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {resources.realEstate.map((link, idx) => (
+                              <a
+                                key={idx}
+                                href={link!.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
+                              >
+                                <div className="flex-1">
+                                  <div className="text-sm font-medium group-hover:text-primary flex items-center gap-2">
+                                    <span>{link!.icon}</span>
+                                    {link!.text}
+                                  </div>
+                                </div>
+                                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Childcare - Conditional */}
+                      {resources.childcare && resources.childcare.length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                            👶 Childcare
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {resources.childcare.map((link, idx) => (
+                              <a
+                                key={idx}
+                                href={link!.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
+                              >
+                                <div className="flex-1">
+                                  <div className="text-sm font-medium group-hover:text-primary flex items-center gap-2">
+                                    <span>{link!.icon}</span>
+                                    {link!.text}
+                                  </div>
+                                </div>
+                                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Compliance Disclaimer */}
+        <ComplianceDisclaimer />
       </div>
 
       {/* Edit Profile Modal */}
