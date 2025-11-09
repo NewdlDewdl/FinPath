@@ -2,13 +2,25 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import LifeTransitionQuiz from "@/components/LifeTransitionQuiz";
 import { UserProfile } from "@/lib/types";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { samplePersonas } from "@/lib/sample-data";
 
 export default function OnboardingPage() {
   const router = useRouter();
   const [isGenerating, setIsGenerating] = useState(false);
+
+  const loadSamplePersona = (name: 'sarah' | 'marcus' | 'emilyJames') => {
+    const persona = samplePersonas[name];
+    localStorage.setItem("finpath-roadmap", JSON.stringify(persona.roadmap));
+    localStorage.setItem("finpath-profile", JSON.stringify(persona.profile));
+    router.push("/dashboard");
+  };
 
   const handleQuizComplete = async (profile: UserProfile) => {
     setIsGenerating(true);
@@ -29,7 +41,8 @@ export default function OnboardingPage() {
         throw new Error(errorMessage);
       }
 
-      const roadmap = await response.json();
+      const result = await response.json();
+      const roadmap = result.data || result; // Handle both response formats
 
       // Store roadmap in localStorage for demo purposes
       localStorage.setItem("finpath-roadmap", JSON.stringify(roadmap));
@@ -47,13 +60,88 @@ export default function OnboardingPage() {
 
   if (isGenerating) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-muted">
-        <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 animate-spin text-primary mx-auto" />
-          <h2 className="text-2xl font-bold">Creating your personalized roadmap...</h2>
-          <p className="text-muted-foreground">
-            Our AI is analyzing your situation and building a custom financial plan.
-          </p>
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
+        <div className="container mx-auto px-4 max-w-4xl">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-center space-y-6 mb-12"
+          >
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              className="inline-block"
+            >
+              <Sparkles className="w-12 h-12 text-primary mx-auto" />
+            </motion.div>
+            <h2 className="text-3xl font-bold">Creating your personalized roadmap...</h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              Our AI is analyzing your situation and building a custom financial plan tailored to your unique needs.
+            </p>
+          </motion.div>
+
+          {/* Skeleton Preview */}
+          <div className="space-y-6">
+            {/* Stats Cards Skeleton */}
+            <div className="grid md:grid-cols-3 gap-6">
+              {[1, 2, 3].map((i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.1 }}
+                >
+                  <Card className="p-6">
+                    <Skeleton className="h-4 w-24 mb-3" />
+                    <Skeleton className="h-8 w-32" />
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* Insights Skeleton */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
+              <Card className="p-6">
+                <Skeleton className="h-6 w-48 mb-4" />
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-5/6" />
+                  <Skeleton className="h-4 w-4/6" />
+                </div>
+              </Card>
+            </motion.div>
+
+            {/* Timeline Skeleton */}
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5 + i * 0.1 }}
+                >
+                  <Card className="p-6">
+                    <div className="flex items-start gap-4">
+                      <Skeleton className="h-10 w-10 rounded-full" />
+                      <div className="flex-1 space-y-3">
+                        <Skeleton className="h-6 w-64" />
+                        <Skeleton className="h-4 w-full" />
+                        <div className="flex gap-2">
+                          <Skeleton className="h-6 w-20" />
+                          <Skeleton className="h-6 w-24" />
+                          <Skeleton className="h-6 w-28" />
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -61,7 +149,49 @@ export default function OnboardingPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
-      <LifeTransitionQuiz onComplete={handleQuizComplete} />
+      <div className="container mx-auto px-4 max-w-4xl">
+        {/* Sample Persona Buttons */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6"
+        >
+          <Card className="p-6 bg-muted/50 border-2 border-dashed">
+            <h3 className="font-semibold mb-3 text-lg flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-primary" />
+              Quick Demo - Use Sample Persona
+            </h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              Skip the quiz and instantly see a demo with realistic financial roadmap data
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button 
+                onClick={() => loadSamplePersona('sarah')}
+                variant="outline"
+                className="flex-1 min-w-[200px]"
+              >
+                Sarah - New Parent
+              </Button>
+              <Button 
+                onClick={() => loadSamplePersona('marcus')}
+                variant="outline"
+                className="flex-1 min-w-[200px]"
+              >
+                Marcus - Career Change
+              </Button>
+              <Button 
+                onClick={() => loadSamplePersona('emilyJames')}
+                variant="outline"
+                className="flex-1 min-w-[200px]"
+              >
+                Emily & James - Homebuyers
+              </Button>
+            </div>
+          </Card>
+        </motion.div>
+
+        <LifeTransitionQuiz onComplete={handleQuizComplete} />
+      </div>
     </div>
   );
 }

@@ -1,15 +1,42 @@
 "use client";
 
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { UserProfile, LifeTransition } from "@/lib/types";
 import { LIFE_TRANSITION_CONTEXTS } from "@/lib/ai-prompts";
 import { Baby, Home, Briefcase, Heart, Sunset, Rocket } from "lucide-react";
+
+const COMMON_CITIES = [
+  'New York, NY',
+  'Los Angeles, CA',
+  'Chicago, IL',
+  'Houston, TX',
+  'Phoenix, AZ',
+  'Philadelphia, PA',
+  'San Antonio, TX',
+  'San Diego, CA',
+  'Dallas, TX',
+  'San Jose, CA',
+  'Seattle, WA',
+  'Boston, MA',
+  'San Francisco, CA',
+  'Denver, CO',
+  'Austin, TX',
+  'Other'
+];
 
 const TRANSITION_ICONS: Record<LifeTransition, any> = {
   "first-baby": Baby,
@@ -31,6 +58,7 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
     age: string;
     income: string;
     location: string;
+    customLocation: string;
     transition: LifeTransition | "";
     timeline: string;
     currentSavings: string;
@@ -41,6 +69,7 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
     age: "",
     income: "",
     location: "",
+    customLocation: "",
     transition: "",
     timeline: "",
     currentSavings: "",
@@ -62,7 +91,7 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
         name: formData.name,
         age: parseInt(formData.age),
         income: parseInt(formData.income),
-        location: formData.location,
+        location: formData.location === 'Other' ? formData.customLocation : formData.location,
         transition: formData.transition as LifeTransition,
         timeline: formData.timeline,
         currentSavings: formData.currentSavings
@@ -86,11 +115,16 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
       case 1:
         return formData.transition !== "";
       case 2:
-        return formData.age !== "" && parseInt(formData.age) > 0;
+        const age = parseInt(formData.age);
+        return formData.age !== "" && age >= 18 && age <= 100;
       case 3:
-        return formData.income !== "" && parseInt(formData.income) > 0;
+        const income = parseInt(formData.income);
+        return formData.income !== "" && income >= 0 && income <= 10000000;
       case 4:
-        return formData.location.trim() !== "";
+        if (formData.location === 'Other') {
+          return formData.customLocation.trim() !== "";
+        }
+        return formData.location !== "";
       case 5:
         return formData.timeline !== "";
       default:
@@ -98,17 +132,69 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
     }
   };
 
+  // Animation variants for step transitions
+  const stepVariants = {
+    enter: (direction: number) => ({
+      x: direction > 0 ? 300 : -300,
+      opacity: 0,
+    }),
+    center: {
+      x: 0,
+      opacity: 1,
+    },
+    exit: (direction: number) => ({
+      x: direction > 0 ? -300 : 300,
+      opacity: 0,
+    }),
+  };
+
+  const [[currentStep, direction], setStepState] = useState([step, 0]);
+
+  const handleNextWithAnimation = () => {
+    if (step < totalSteps) {
+      setStepState([step + 1, 1]);
+      setStep(step + 1);
+    } else {
+      handleNext();
+    }
+  };
+
+  const handleBackWithAnimation = () => {
+    if (step > 0) {
+      setStepState([step - 1, -1]);
+      setStep(step - 1);
+    }
+  };
+
   return (
     <div className="w-full max-w-2xl mx-auto p-6">
-      <div className="mb-8">
+      <motion.div
+        className="mb-8"
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
         <Progress value={progress} className="h-2" />
         <p className="text-sm text-muted-foreground mt-2">
           Step {step + 1} of {totalSteps + 1}
         </p>
-      </div>
+      </motion.div>
 
-      <Card className="p-8">
-        {step === 0 && (
+      <AnimatePresence mode="wait" custom={direction}>
+        <motion.div
+          key={step}
+          custom={direction}
+          variants={stepVariants}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{
+            x: { type: "spring", stiffness: 300, damping: 30 },
+            opacity: { duration: 0.2 },
+          }}
+        >
+          <Card className="p-8">
+            {step === 0 && (
           <div className="space-y-4">
             <h2 className="text-2xl font-bold">Let's get started!</h2>
             <p className="text-muted-foreground">
@@ -148,12 +234,14 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
                   const Icon = TRANSITION_ICONS[transition];
                   const context = LIFE_TRANSITION_CONTEXTS[transition];
                   return (
-                    <div
+                    <motion.div
                       key={transition}
                       className="flex items-start space-x-3 p-4 rounded-lg border hover:bg-accent cursor-pointer transition-colors"
                       onClick={() =>
                         setFormData({ ...formData, transition })
                       }
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
                     >
                       <RadioGroupItem value={transition} id={transition} />
                       <div className="flex-1">
@@ -170,7 +258,7 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
                           {context.description}
                         </p>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 }
               )}
@@ -186,6 +274,8 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
               <Input
                 id="age"
                 type="number"
+                min="18"
+                max="100"
                 value={formData.age}
                 onChange={(e) =>
                   setFormData({ ...formData, age: e.target.value })
@@ -193,6 +283,7 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
                 placeholder="30"
                 className="mt-2"
               />
+              <p className="text-xs text-muted-foreground mt-1">Must be between 18 and 100</p>
             </div>
             <div>
               <Label htmlFor="dependents">
@@ -201,6 +292,7 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
               <Input
                 id="dependents"
                 type="number"
+                min="0"
                 value={formData.dependents}
                 onChange={(e) =>
                   setFormData({ ...formData, dependents: e.target.value })
@@ -220,6 +312,8 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
               <Input
                 id="income"
                 type="number"
+                min="0"
+                max="10000000"
                 value={formData.income}
                 onChange={(e) =>
                   setFormData({ ...formData, income: e.target.value })
@@ -227,12 +321,14 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
                 placeholder="75000"
                 className="mt-2"
               />
+              <p className="text-xs text-muted-foreground mt-1">Enter your total household income</p>
             </div>
             <div>
               <Label htmlFor="savings">Current Savings (optional)</Label>
               <Input
                 id="savings"
                 type="number"
+                min="0"
                 value={formData.currentSavings}
                 onChange={(e) =>
                   setFormData({ ...formData, currentSavings: e.target.value })
@@ -252,16 +348,38 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
             </p>
             <div>
               <Label htmlFor="location">City, State</Label>
-              <Input
-                id="location"
+              <Select
                 value={formData.location}
-                onChange={(e) =>
-                  setFormData({ ...formData, location: e.target.value })
+                onValueChange={(value) =>
+                  setFormData({ ...formData, location: value })
                 }
-                placeholder="San Francisco, CA"
-                className="mt-2"
-              />
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue placeholder="Select your city" />
+                </SelectTrigger>
+                <SelectContent>
+                  {COMMON_CITIES.map((city) => (
+                    <SelectItem key={city} value={city}>
+                      {city}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+            {formData.location === 'Other' && (
+              <div>
+                <Label htmlFor="customLocation">Enter your city</Label>
+                <Input
+                  id="customLocation"
+                  value={formData.customLocation}
+                  onChange={(e) =>
+                    setFormData({ ...formData, customLocation: e.target.value })
+                  }
+                  placeholder="Your City, State"
+                  className="mt-2"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -335,19 +453,26 @@ export default function LifeTransitionQuiz({ onComplete }: QuizProps) {
           </div>
         )}
 
-        <div className="flex justify-between mt-8">
-          <Button
-            onClick={handleBack}
-            variant="outline"
-            disabled={step === 0}
-          >
-            Back
-          </Button>
-          <Button onClick={handleNext} disabled={!isStepValid()}>
-            {step === totalSteps ? "Generate My Roadmap" : "Next"}
-          </Button>
-        </div>
-      </Card>
+            <div className="flex justify-between mt-8">
+              <Button
+                onClick={handleBackWithAnimation}
+                variant="outline"
+                disabled={step === 0}
+                className="transition-transform hover:scale-105 active:scale-95"
+              >
+                Back
+              </Button>
+              <Button
+                onClick={handleNextWithAnimation}
+                disabled={!isStepValid()}
+                className="transition-transform hover:scale-105 active:scale-95"
+              >
+                {step === totalSteps ? "Generate My Roadmap" : "Next"}
+              </Button>
+            </div>
+          </Card>
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

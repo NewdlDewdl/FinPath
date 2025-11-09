@@ -2,22 +2,55 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateAIResponse } from "@/lib/openai";
 import { generateRoadmapPrompt } from "@/lib/ai-prompts";
 import { UserProfile, FinancialRoadmap } from "@/lib/types";
+import { GenerateRoadmapRequestSchema, RoadmapResponseSchema } from "@/lib/validation";
+import { roadmapCache } from "@/lib/cache";
+import { z } from "zod";
 
 export async function POST(request: NextRequest) {
   try {
-    const userProfile: UserProfile = await request.json();
-
-    // Validate required fields
-    if (
-      !userProfile.name ||
-      !userProfile.age ||
-      !userProfile.income ||
-      !userProfile.transition
-    ) {
+    // Parse request body with error handling
+    let body;
+    try {
+      body = await request.json();
+    } catch (jsonError) {
       return NextResponse.json(
-        { error: "Missing required fields" },
+        {
+          success: false,
+          error: "Invalid JSON in request body",
+          details: "Please ensure you're sending valid JSON data",
+        },
         { status: 400 }
       );
+    }
+
+    // Validate request with Zod
+    const requestValidation = GenerateRoadmapRequestSchema.safeParse(body);
+    
+    if (!requestValidation.success) {
+      const errorMessages = requestValidation.error.issues.map(
+        (issue) => `${issue.path.join(".")}: ${issue.message}`
+      );
+      return NextResponse.json(
+        { 
+          success: false,
+          error: "Invalid input data",
+          details: errorMessages 
+        },
+        { status: 400 }
+      );
+    }
+
+    const userProfile: UserProfile = requestValidation.data;
+
+    // Check cache first
+    const cachedRoadmap = roadmapCache.get<FinancialRoadmap>(body);
+    if (cachedRoadmap) {
+      console.log("Returning cached roadmap");
+      return NextResponse.json({
+        success: true,
+        data: cachedRoadmap,
+        cached: true,
+      });
     }
 
     // Generate prompt
@@ -34,18 +67,37 @@ export async function POST(request: NextRequest) {
     // Parse JSON response
     const parsedResponse = JSON.parse(aiResponse);
 
+    // Validate AI response structure
+    const responseValidation = RoadmapResponseSchema.safeParse(parsedResponse);
+    
+    if (!responseValidation.success) {
+      console.error("AI response validation failed:", responseValidation.error.issues);
+      console.error("Invalid response:", JSON.stringify(parsedResponse, null, 2));
+      
+      throw new Error(
+        "AI returned an invalid response format. Please try again or use sample data for demo."
+      );
+    }
+
     // Construct full roadmap
     const roadmap: FinancialRoadmap = {
       transition: userProfile.transition,
       userProfile,
-      milestones: parsedResponse.milestones,
-      totalEstimatedCost: parsedResponse.totalEstimatedCost,
-      potentialSavings: parsedResponse.potentialSavings,
-      keyInsights: parsedResponse.keyInsights,
+      milestones: responseValidation.data.milestones,
+      totalEstimatedCost: responseValidation.data.totalEstimatedCost,
+      potentialSavings: responseValidation.data.potentialSavings,
+      keyInsights: responseValidation.data.keyInsights,
       generatedAt: new Date(),
     };
 
-    return NextResponse.json(roadmap);
+    // Cache the successful response
+    roadmapCache.set(body, roadmap, 60); // Cache for 1 hour
+
+    return NextResponse.json({
+      success: true,
+      data: roadmap,
+      cached: false,
+    });
   } catch (error) {
     console.error("Error generating roadmap:", error);
     
@@ -64,13 +116,17 @@ export async function POST(request: NextRequest) {
     } else if (errorMessage.includes("quota")) {
       statusCode = 402;
       userMessage = "OpenAI API quota exceeded. Please check your account billing.";
-    } else if (errorMessage.includes("JSON")) {
+    } else if (errorMessage.includes("JSON") || errorMessage.includes("invalid response format")) {
       statusCode = 500;
       userMessage = "Failed to parse AI response. Please try again.";
+    } else if (errorMessage.includes("timeout") || errorMessage.includes("timed out")) {
+      statusCode = 504;
+      userMessage = "Request timed out. The AI is taking too long to respond. Please try again.";
     }
     
     return NextResponse.json(
       {
+        success: false,
         error: userMessage,
         details: errorMessage,
       },

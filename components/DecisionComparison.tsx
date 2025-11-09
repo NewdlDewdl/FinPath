@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -19,27 +20,47 @@ export default function DecisionComparison({
   aiRecommendation,
   factors,
 }: DecisionComparisonProps) {
+  // Safety check
+  if (!options || options.length === 0) {
+    return <div className="text-center text-muted-foreground">No comparison data available</div>;
+  }
+
   return (
     <div className="space-y-6">
-      <div>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
         <h2 className="text-2xl font-bold mb-2">{question}</h2>
         <p className="text-muted-foreground">
           Here's a detailed comparison to help you decide:
         </p>
-      </div>
+      </motion.div>
 
       {/* Cost Comparison Cards */}
       <div className="grid md:grid-cols-2 gap-6">
         {options.map((option, index) => (
-          <Card key={index} className="p-6 space-y-4">
-            <div>
-              <h3 className="text-xl font-semibold mb-2">{option.name}</h3>
-              {option.recommendation && (
-                <Badge variant="default" className="mb-2">
-                  Recommended
-                </Badge>
-              )}
-            </div>
+          <motion.div
+            key={index}
+            initial={{ opacity: 0, x: index === 0 ? -50 : 50 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, delay: 0.2 + index * 0.1 }}
+          >
+            <Card className="p-6 space-y-4 h-full hover:shadow-xl transition-shadow duration-300">
+              <div>
+                <h3 className="text-xl font-semibold mb-2">{option.name}</h3>
+                {option.recommendation && (
+                  <motion.div
+                    animate={{ scale: [1, 1.05, 1] }}
+                    transition={{ duration: 2, repeat: Infinity }}
+                  >
+                    <Badge variant="default" className="mb-2">
+                      Recommended
+                    </Badge>
+                  </motion.div>
+                )}
+              </div>
 
             {/* Cost breakdown */}
             <div className="space-y-3">
@@ -78,71 +99,135 @@ export default function DecisionComparison({
 
             <Separator />
 
-            {/* Pros */}
-            <div>
-              <h4 className="text-sm font-semibold mb-2 flex items-center gap-1 text-green-600">
-                <Check className="w-4 h-4" />
-                Pros
-              </h4>
-              <ul className="space-y-1">
-                {option.pros.map((pro, i) => (
-                  <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
-                    <span className="text-green-500 mt-0.5">•</span>
-                    {pro}
-                  </li>
-                ))}
-              </ul>
-            </div>
+              {/* Pros */}
+              <div>
+                <h4 className="text-sm font-semibold mb-2 flex items-center gap-1 text-green-600">
+                  <Check className="w-4 h-4" />
+                  Pros
+                </h4>
+                <motion.ul
+                  className="space-y-1"
+                  initial="hidden"
+                  animate="show"
+                  variants={{
+                    hidden: { opacity: 0 },
+                    show: {
+                      opacity: 1,
+                      transition: { staggerChildren: 0.1, delayChildren: 0.5 },
+                    },
+                  }}
+                >
+                  {option.pros.map((pro, i) => (
+                    <motion.li
+                      key={i}
+                      variants={{
+                        hidden: { opacity: 0, x: -10 },
+                        show: { opacity: 1, x: 0 },
+                      }}
+                      className="text-sm text-muted-foreground flex items-start gap-2"
+                    >
+                      <span className="text-green-500 mt-0.5">•</span>
+                      {pro}
+                    </motion.li>
+                  ))}
+                </motion.ul>
+              </div>
 
-            {/* Cons */}
-            <div>
-              <h4 className="text-sm font-semibold mb-2 flex items-center gap-1 text-red-600">
-                <X className="w-4 h-4" />
-                Cons
-              </h4>
-              <ul className="space-y-1">
-                {option.cons.map((con, i) => (
-                  <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
-                    <span className="text-red-500 mt-0.5">•</span>
-                    {con}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Card>
+              {/* Cons */}
+              <div>
+                <h4 className="text-sm font-semibold mb-2 flex items-center gap-1 text-red-600">
+                  <X className="w-4 h-4" />
+                  Cons
+                </h4>
+                <motion.ul
+                  className="space-y-1"
+                  initial="hidden"
+                  animate="show"
+                  variants={{
+                    hidden: { opacity: 0 },
+                    show: {
+                      opacity: 1,
+                      transition: { staggerChildren: 0.1, delayChildren: 0.6 },
+                    },
+                  }}
+                >
+                  {option.cons.map((con, i) => (
+                    <motion.li
+                      key={i}
+                      variants={{
+                        hidden: { opacity: 0, x: -10 },
+                        show: { opacity: 1, x: 0 },
+                      }}
+                      className="text-sm text-muted-foreground flex items-start gap-2"
+                    >
+                      <span className="text-red-500 mt-0.5">•</span>
+                      {con}
+                    </motion.li>
+                  ))}
+                </motion.ul>
+              </div>
+            </Card>
+          </motion.div>
         ))}
       </div>
 
       {/* AI Recommendation */}
-      <Card className="p-6 bg-primary/5 border-primary/20">
-        <div className="flex items-start gap-3">
-          <div className="p-2 bg-primary/10 rounded-lg">
-            <DollarSign className="w-5 h-5 text-primary" />
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.8, duration: 0.5 }}
+      >
+        <Card className="p-6 bg-primary/5 border-primary/20">
+          <div className="flex items-start gap-3">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <DollarSign className="w-5 h-5 text-primary" />
+            </div>
+            <div className="flex-1">
+              <h4 className="font-semibold mb-2">AI Recommendation</h4>
+              <p className="text-sm text-muted-foreground">
+                {aiRecommendation}
+              </p>
+            </div>
           </div>
-          <div className="flex-1">
-            <h4 className="font-semibold mb-2">AI Recommendation</h4>
-            <p className="text-sm text-muted-foreground">
-              {aiRecommendation}
-            </p>
-          </div>
-        </div>
-      </Card>
+        </Card>
+      </motion.div>
 
       {/* Key Factors */}
-      <Card className="p-6">
-        <h4 className="font-semibold mb-3">Key Factors to Consider</h4>
-        <ul className="space-y-2">
-          {factors.map((factor, index) => (
-            <li
-              key={index}
-              className="text-sm text-muted-foreground flex items-start gap-2"
-            >
-              <span className="text-primary mt-1">•</span>
-              {factor}
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 1.0, duration: 0.5 }}
+      >
+        <Card className="p-6">
+          <h4 className="font-semibold mb-3">Key Factors to Consider</h4>
+          <motion.ul
+            className="space-y-2"
+            initial="hidden"
+            animate="show"
+            variants={{
+              hidden: { opacity: 0 },
+              show: {
+                opacity: 1,
+                transition: { staggerChildren: 0.1, delayChildren: 1.2 },
+              },
+            }}
+          >
+            {factors.map((factor, index) => (
+              <motion.li
+                key={index}
+                variants={{
+                  hidden: { opacity: 0, x: -10 },
+                  show: { opacity: 1, x: 0 },
+                }}
+                className="text-sm text-muted-foreground flex items-start gap-2"
+              >
+                <span className="text-primary mt-1">•</span>
+                {factor}
+              </motion.li>
+            ))}
+          </motion.ul>
+        </Card>
+      </motion.div>
     </div>
   );
 }

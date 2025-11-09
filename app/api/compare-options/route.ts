@@ -2,25 +2,54 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateAIResponse } from "@/lib/openai";
 import { generateComparisonPrompt } from "@/lib/ai-prompts";
 import { UserProfile, DecisionComparison } from "@/lib/types";
+import { CompareOptionsRequestSchema } from "@/lib/validation";
+import { comparisonCache } from "@/lib/cache";
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      userProfile,
-      question,
-      options,
-    }: {
-      userProfile: UserProfile;
-      question: string;
-      options: string[];
-    } = await request.json();
-
-    // Validate inputs
-    if (!question || !options || options.length < 2) {
+    // Parse request body with error handling
+    let body;
+    try {
+      body = await request.json();
+    } catch (jsonError) {
       return NextResponse.json(
-        { error: "Must provide question and at least 2 options" },
+        {
+          success: false,
+          error: "Invalid JSON in request body",
+          details: "Please ensure you're sending valid JSON data",
+        },
         { status: 400 }
       );
+    }
+
+    // Validate request with Zod
+    const validationResult = CompareOptionsRequestSchema.safeParse(body);
+    
+    if (!validationResult.success) {
+      const errorMessages = validationResult.error.issues.map(
+        (issue) => `${issue.path.join(".")}: ${issue.message}`
+      );
+      return NextResponse.json(
+        { 
+          success: false,
+          error: "Invalid input data",
+          details: errorMessages 
+        },
+        { status: 400 }
+      );
+    }
+
+    const { userProfile, question, options } = validationResult.data;
+
+    // Check cache first
+    const cachedComparison = comparisonCache.get<DecisionComparison>(body);
+    if (cachedComparison) {
+      console.log("Returning cached comparison");
+      return NextResponse.json({
+        success: true,
+        data: cachedComparison,
+        cached: true,
+      });
     }
 
     // Generate prompt
@@ -37,7 +66,14 @@ export async function POST(request: NextRequest) {
     // Parse and return
     const comparison: DecisionComparison = JSON.parse(aiResponse);
 
-    return NextResponse.json(comparison);
+    // Cache the successful response
+    comparisonCache.set(body, comparison, 60); // Cache for 1 hour
+
+    return NextResponse.json({
+      success: true,
+      data: comparison,
+      cached: false,
+    });
   } catch (error) {
     console.error("Error generating comparison:", error);
     
@@ -59,10 +95,14 @@ export async function POST(request: NextRequest) {
     } else if (errorMessage.includes("JSON")) {
       statusCode = 500;
       userMessage = "Failed to parse AI response. Please try again.";
+    } else if (errorMessage.includes("timeout") || errorMessage.includes("timed out")) {
+      statusCode = 504;
+      userMessage = "Request timed out. The AI is taking too long to respond. Please try again.";
     }
     
     return NextResponse.json(
       {
+        success: false,
         error: userMessage,
         details: errorMessage,
       },
