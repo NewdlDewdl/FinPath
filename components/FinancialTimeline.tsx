@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,49 @@ export default function FinancialTimeline({
   const [expandedMilestones, setExpandedMilestones] = useState<Set<string>>(
     new Set(milestones.slice(0, 2).map((m) => m.id))
   );
+  
+  // State to track task completions
+  const [taskCompletions, setTaskCompletions] = useState<Record<string, Record<number, boolean>>>(() => {
+    // Try to load from localStorage first
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("finpath-task-completions");
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          // Merge with current milestones to ensure all tasks are tracked
+          const merged: Record<string, Record<number, boolean>> = {};
+          milestones.forEach((milestone) => {
+            merged[milestone.id] = parsed[milestone.id] || {};
+            milestone.tasks.forEach((task, index) => {
+              if (merged[milestone.id][index] === undefined) {
+                merged[milestone.id][index] = task.completed;
+              }
+            });
+          });
+          return merged;
+        } catch (e) {
+          // If parsing fails, fall through to default initialization
+        }
+      }
+    }
+    
+    // Initialize from milestones
+    const initial: Record<string, Record<number, boolean>> = {};
+    milestones.forEach((milestone) => {
+      initial[milestone.id] = {};
+      milestone.tasks.forEach((task, index) => {
+        initial[milestone.id][index] = task.completed;
+      });
+    });
+    return initial;
+  });
+
+  // Save to localStorage whenever task completions change
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("finpath-task-completions", JSON.stringify(taskCompletions));
+    }
+  }, [taskCompletions]);
 
   const toggleExpanded = (id: string) => {
     const newExpanded = new Set(expandedMilestones);
@@ -53,7 +96,41 @@ export default function FinancialTimeline({
     setExpandedMilestones(newExpanded);
   };
 
-  const completedCount = milestones.filter((m) => m.completed).length;
+  const toggleTaskCompletion = (milestoneId: string, taskIndex: number) => {
+    setTaskCompletions((prev) => {
+      const newCompletions = { ...prev };
+      if (!newCompletions[milestoneId]) {
+        newCompletions[milestoneId] = {};
+      }
+      newCompletions[milestoneId] = {
+        ...newCompletions[milestoneId],
+        [taskIndex]: !newCompletions[milestoneId][taskIndex],
+      };
+      
+      // Check if all tasks in this milestone are completed
+      const milestone = milestones.find((m) => m.id === milestoneId);
+      if (milestone) {
+        const allTasksCompleted = milestone.tasks.every((_, idx) => 
+          newCompletions[milestoneId][idx] === true
+        );
+        
+        // Update milestone completion status
+        if (onMilestoneUpdate) {
+          onMilestoneUpdate(milestoneId, allTasksCompleted);
+        }
+      }
+      
+      return newCompletions;
+    });
+  };
+
+  // Calculate completed milestones based on task completions
+  const completedCount = milestones.filter((m) => {
+    const allTasksCompleted = m.tasks.every((_, idx) => 
+      taskCompletions[m.id]?.[idx] ?? m.tasks[idx].completed
+    );
+    return allTasksCompleted || m.completed;
+  }).length;
   const progressPercentage = (completedCount / milestones.length) * 100;
 
   return (
@@ -78,9 +155,17 @@ export default function FinancialTimeline({
 
         {milestones.map((milestone, index) => {
           const isExpanded = expandedMilestones.has(milestone.id);
-          const taskProgress = milestone.tasks.filter((t) => t.completed).length;
+          const taskProgress = milestone.tasks.filter((t, idx) => 
+            taskCompletions[milestone.id]?.[idx] ?? t.completed
+          ).length;
           const taskPercentage =
             (taskProgress / milestone.tasks.length) * 100;
+          
+          // Check if milestone should be marked as completed
+          const allTasksCompleted = milestone.tasks.every((_, idx) => 
+            taskCompletions[milestone.id]?.[idx] ?? milestone.tasks[idx].completed
+          );
+          const milestoneCompleted = allTasksCompleted || milestone.completed;
 
           return (
             <Card
@@ -98,7 +183,7 @@ export default function FinancialTimeline({
                 <div className="flex items-start gap-4">
                   {/* Checkpoint */}
                   <div className="hidden md:flex absolute left-4 items-center justify-center w-5 h-5 bg-background border-2 border-primary rounded-full">
-                    {milestone.completed ? (
+                    {milestoneCompleted ? (
                       <div className="w-3 h-3 bg-primary rounded-full" />
                     ) : (
                       <div className="w-2 h-2 bg-muted rounded-full" />
@@ -113,7 +198,7 @@ export default function FinancialTimeline({
                           <h3 className="font-semibold text-lg">
                             {milestone.title}
                           </h3>
-                          {milestone.completed && (
+                          {milestoneCompleted && (
                             <CheckCircle2 className="w-5 h-5 text-green-500" />
                           )}
                         </div>
@@ -172,27 +257,31 @@ export default function FinancialTimeline({
                         </div>
                         <Progress value={taskPercentage} className="h-2" />
                         <ul className="space-y-2">
-                          {milestone.tasks.map((task, taskIndex) => (
-                            <li
-                              key={taskIndex}
-                              className="flex items-start gap-2 text-sm"
-                            >
-                              {task.completed ? (
-                                <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
-                              ) : (
-                                <Circle className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-                              )}
-                              <span
-                                className={
-                                  task.completed
-                                    ? "line-through text-muted-foreground"
-                                    : ""
-                                }
+                          {milestone.tasks.map((task, taskIndex) => {
+                            const isCompleted = taskCompletions[milestone.id]?.[taskIndex] ?? task.completed;
+                            return (
+                              <li
+                                key={taskIndex}
+                                className="flex items-start gap-2 text-sm cursor-pointer hover:bg-muted/50 rounded-md p-2 -m-2 transition-colors"
+                                onClick={() => toggleTaskCompletion(milestone.id, taskIndex)}
                               >
-                                {task.task}
-                              </span>
-                            </li>
-                          ))}
+                                {isCompleted ? (
+                                  <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                                ) : (
+                                  <Circle className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0 hover:text-primary transition-colors" />
+                                )}
+                                <span
+                                  className={
+                                    isCompleted
+                                      ? "line-through text-muted-foreground"
+                                      : "cursor-pointer"
+                                  }
+                                >
+                                  {task.task}
+                                </span>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}

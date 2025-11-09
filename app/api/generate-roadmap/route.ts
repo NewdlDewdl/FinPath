@@ -48,12 +48,33 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(roadmap);
   } catch (error) {
     console.error("Error generating roadmap:", error);
+    
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    
+    // Provide more helpful error messages
+    let statusCode = 500;
+    let userMessage = "Failed to generate roadmap";
+    
+    if (errorMessage.includes("API key") || errorMessage.includes("OPENAI_API_KEY")) {
+      statusCode = 500;
+      userMessage = "OpenAI API key is not configured. Please set OPENAI_API_KEY in your .env.local file.";
+    } else if (errorMessage.includes("rate limit") || errorMessage.includes("429")) {
+      statusCode = 429;
+      userMessage = "API rate limit exceeded. Please wait a moment and try again.";
+    } else if (errorMessage.includes("quota")) {
+      statusCode = 402;
+      userMessage = "OpenAI API quota exceeded. Please check your account billing.";
+    } else if (errorMessage.includes("JSON")) {
+      statusCode = 500;
+      userMessage = "Failed to parse AI response. Please try again.";
+    }
+    
     return NextResponse.json(
       {
-        error: "Failed to generate roadmap",
-        details: error instanceof Error ? error.message : "Unknown error",
+        error: userMessage,
+        details: errorMessage,
       },
-      { status: 500 }
+      { status: statusCode }
     );
   }
 }
