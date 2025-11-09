@@ -24,7 +24,9 @@ export default function OnboardingPage() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to generate roadmap");
+        const errorData = await response.json().catch(() => ({}));
+        const errorMessage = errorData.error || errorData.details || "Failed to generate roadmap";
+        throw new Error(errorMessage);
       }
 
       const roadmap = await response.json();
@@ -37,7 +39,8 @@ export default function OnboardingPage() {
       router.push("/dashboard");
     } catch (error) {
       console.error("Error generating roadmap:", error);
-      alert("Failed to generate your roadmap. Please try again.");
+      const errorMessage = error instanceof Error ? error.message : "Failed to generate your roadmap. Please try again.";
+      alert(errorMessage);
       setIsGenerating(false);
     }
   };
