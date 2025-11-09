@@ -13,10 +13,12 @@ import { Badge } from "@/components/ui/badge";
 import { samplePersonas } from "@/lib/sample-data";
 import { supabase } from "@/lib/supabase";
 import Header from "@/components/Header";
+import AuthModal from "@/components/AuthModal";
 
 export default function OnboardingPage() {
   const router = useRouter();
   const [isGenerating, setIsGenerating] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   const loadSamplePersona = (name: 'sarah' | 'marcus' | 'emilyJames') => {
     const persona = samplePersonas[name];
@@ -85,7 +87,7 @@ export default function OnboardingPage() {
   if (isGenerating) {
     return (
       <>
-        <Header />
+        <Header onSignInClick={() => setShowAuthModal(true)} />
 
         <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
           <div className="container mx-auto px-4 max-w-4xl">
@@ -177,7 +179,7 @@ export default function OnboardingPage() {
 
   return (
     <>
-      <Header />
+      <Header onSignInClick={() => setShowAuthModal(true)} />
 
       <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
         <div className="container mx-auto px-4 max-w-4xl">
@@ -244,6 +246,17 @@ export default function OnboardingPage() {
         </div>
         </div>
       </div>
+
+      {/* AuthModal */}
+      {showAuthModal && (
+        <AuthModal
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={() => {
+            setShowAuthModal(false);
+            router.push('/dashboard');
+          }}
+        />
+      )}
     </>
   );
 }

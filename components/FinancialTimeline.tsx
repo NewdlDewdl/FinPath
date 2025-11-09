@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { FinancialMilestone } from "@/lib/types";
 import TaskAIChat from "@/components/TaskAIChat";
+import { getTaskActionLink } from "@/lib/link-helpers";
 import {
   CheckCircle2,
   Circle,
@@ -25,6 +26,7 @@ import {
 interface TimelineProps {
   milestones: FinancialMilestone[];
   onMilestoneUpdate?: (milestoneId: string, completed: boolean) => void;
+  onTaskCompletionChange?: (taskCompletions: Record<string, Record<number, boolean>>) => void;
   userProfile?: {
     name: string;
     age: number;
@@ -33,313 +35,6 @@ interface TimelineProps {
     transition: string;
     timeline: string;
   };
-}
-
-// Enhanced helper function to detect task type and return highly specific action link
-function getTaskActionLink(
-  taskText: string,
-  userProfile?: { income?: number; location?: string; transition?: string }
-): { text: string; url: string; icon: string } | null {
-  const lowerTask = taskText.toLowerCase();
-
-  // Extract numbers from task text for pre-filling
-  const dollarMatch = taskText.match(/\$([0-9,]+)/);
-  const dollarAmount = dollarMatch ? dollarMatch[1].replace(/,/g, '') : null;
-
-  const monthMatch = taskText.match(/\$([0-9,]+)\/month/);
-  const monthAmount = monthMatch ? monthMatch[1].replace(/,/g, '') : null;
-
-  const percentMatch = taskText.match(/(\d+)%/);
-  const percentAmount = percentMatch ? percentMatch[1] : null;
-
-  // SPECIFIC CALCULATORS with pre-filled values
-  if (lowerTask.includes('calculate') || lowerTask.includes('budget for')) {
-    // Mortgage calculator
-    if (lowerTask.includes('mortgage') || lowerTask.includes('payment') || lowerTask.includes('afford')) {
-      const income = userProfile?.income || 120000;
-      return {
-        text: 'Mortgage Calculator',
-        url: `https://www.nerdwallet.com/mortgages/mortgage-calculator`,
-        icon: '🏠'
-      };
-    }
-
-    // Debt-to-income calculator
-    if (lowerTask.includes('debt') || lowerTask.includes('dti')) {
-      return {
-        text: 'DTI Calculator',
-        url: 'https://www.nerdwallet.com/mortgages/how-much-house-can-i-afford/calculate-debt-to-income-ratio',
-        icon: '📊'
-      };
-    }
-
-    // Budget calculator
-    if (lowerTask.includes('expense') || lowerTask.includes('budget')) {
-      return {
-        text: 'Budget Calculator',
-        url: 'https://www.nerdwallet.com/article/finance/nerdwallet-budget-calculator',
-        icon: '💰'
-      };
-    }
-
-    // Savings gap calculator
-    if (lowerTask.includes('gap') || lowerTask.includes('save')) {
-      return {
-        text: 'Calculate Savings',
-        url: 'https://www.bankrate.com/banking/savings/savings-calculator/',
-        icon: '🧮'
-      };
-    }
-
-    // Generic calculator fallback
-    return {
-      text: 'Financial Calculator',
-      url: 'https://www.calculator.net/finance-calculator.html',
-      icon: '🧮'
-    };
-  }
-
-  // HIGH-YIELD SAVINGS ACCOUNTS
-  if (lowerTask.includes('open') && (lowerTask.includes('savings account') || lowerTask.includes('high-yield'))) {
-    return {
-      text: 'Best HYSA Rates',
-      url: 'https://www.nerdwallet.com/best/banking/high-yield-online-savings-accounts',
-      icon: '💰'
-    };
-  }
-
-  // AUTOMATIC TRANSFERS
-  if (lowerTask.includes('automatic transfer') || lowerTask.includes('auto') || lowerTask.includes('recurring')) {
-    // Try to include the amount if found
-    if (monthAmount) {
-      return {
-        text: `Set up $${monthAmount}/mo`,
-        url: 'https://www.bankrate.com/banking/savings/how-to-set-up-automatic-savings/',
-        icon: '⚡'
-      };
-    }
-    return {
-      text: 'Auto-Transfer Guide',
-      url: 'https://www.bankrate.com/banking/savings/how-to-set-up-automatic-savings/',
-      icon: '⚡'
-    };
-  }
-
-  // INSURANCE - Specific types
-  if (lowerTask.includes('insurance') || lowerTask.includes('coverage')) {
-    // Life insurance with amount
-    if (lowerTask.includes('life insurance')) {
-      if (dollarAmount) {
-        return {
-          text: `Get $${dollarAmount} Quote`,
-          url: `https://www.policygenius.com/life-insurance/`,
-          icon: '🛡️'
-        };
-      }
-      return {
-        text: 'Life Insurance Quotes',
-        url: 'https://www.policygenius.com/life-insurance/',
-        icon: '🛡️'
-      };
-    }
-
-    // Health insurance
-    if (lowerTask.includes('health')) {
-      return {
-        text: 'Health Insurance',
-        url: 'https://www.healthcare.gov/',
-        icon: '🏥'
-      };
-    }
-
-    // Disability insurance
-    if (lowerTask.includes('disability')) {
-      return {
-        text: 'Disability Insurance',
-        url: 'https://www.policygenius.com/disability-insurance/',
-        icon: '🦽'
-      };
-    }
-
-    // Generic insurance
-    return {
-      text: 'Compare Insurance',
-      url: 'https://www.policygenius.com/',
-      icon: '🛡️'
-    };
-  }
-
-  // CREDIT REPORTS & SCORES
-  if (lowerTask.includes('credit report') || lowerTask.includes('pull credit')) {
-    return {
-      text: 'Free Credit Report',
-      url: 'https://www.annualcreditreport.com/',
-      icon: '📊'
-    };
-  }
-
-  if (lowerTask.includes('credit score') || lowerTask.includes('check score')) {
-    return {
-      text: 'Free Credit Score',
-      url: 'https://www.creditkarma.com/',
-      icon: '📈'
-    };
-  }
-
-  // MORTGAGE SHOPPING
-  if (lowerTask.includes('mortgage') || lowerTask.includes('lender') || lowerTask.includes('pre-qual') || lowerTask.includes('pre-approv')) {
-    if (lowerTask.includes('rate')) {
-      return {
-        text: 'Compare Mortgage Rates',
-        url: 'https://www.nerdwallet.com/mortgages/mortgage-rates',
-        icon: '🏦'
-      };
-    }
-    return {
-      text: 'Get Pre-Approved',
-      url: 'https://www.nerdwallet.com/mortgages/mortgage-rates',
-      icon: '🏦'
-    };
-  }
-
-  // CHILDCARE - Location aware
-  if (lowerTask.includes('daycare') || lowerTask.includes('childcare')) {
-    if (userProfile?.location) {
-      const city = userProfile.location.split(',')[0].trim().toLowerCase().replace(/\s+/g, '-');
-      const state = userProfile.location.split(',')[1]?.trim().toLowerCase().replace(/\s+/g, '-');
-      if (city && state) {
-        return {
-          text: `Daycares in ${userProfile.location.split(',')[0]}`,
-          url: `https://www.care.com/c/daycare-near-me/`,
-          icon: '👶'
-        };
-      }
-    }
-    return {
-      text: 'Find Daycare',
-      url: 'https://www.care.com/c/daycare-near-me/',
-      icon: '👶'
-    };
-  }
-
-  // NANNY services
-  if (lowerTask.includes('nanny')) {
-    return {
-      text: 'Find Nannies',
-      url: 'https://www.care.com/nannies',
-      icon: '👨‍👩‍👧'
-    };
-  }
-
-  // 529 COLLEGE SAVINGS - State aware
-  if (lowerTask.includes('529') || lowerTask.includes('college savings')) {
-    if (userProfile?.location) {
-      const state = userProfile.location.split(',')[1]?.trim();
-
-      // Washington state has GET program
-      if (state?.toLowerCase().includes('wa') || state?.toLowerCase().includes('washington')) {
-        return {
-          text: 'Washington GET 529',
-          url: 'https://www.wastate529.wa.gov/',
-          icon: '🎓'
-        };
-      }
-
-      // California has ScholarShare
-      if (state?.toLowerCase().includes('ca') || state?.toLowerCase().includes('california')) {
-        return {
-          text: 'California ScholarShare',
-          url: 'https://www.scholarshare529.com/',
-          icon: '🎓'
-        };
-      }
-    }
-
-    // Generic 529 comparison
-    return {
-      text: 'Compare 529 Plans',
-      url: 'https://www.savingforcollege.com/compare-529-plans',
-      icon: '🎓'
-    };
-  }
-
-  // JOB SEARCH / NETWORKING
-  if (lowerTask.includes('linkedin') || lowerTask.includes('update profile') || lowerTask.includes('network')) {
-    return {
-      text: 'Update LinkedIn',
-      url: 'https://www.linkedin.com/',
-      icon: '💼'
-    };
-  }
-
-  if (lowerTask.includes('resume') || lowerTask.includes('cv')) {
-    return {
-      text: 'Resume Builder',
-      url: 'https://www.resume.io/',
-      icon: '📄'
-    };
-  }
-
-  // HOME INSPECTION
-  if (lowerTask.includes('inspection') || lowerTask.includes('inspector')) {
-    return {
-      text: 'Find Inspector',
-      url: 'https://www.nachi.org/find-an-inspector',
-      icon: '🔍'
-    };
-  }
-
-  // REAL ESTATE AGENTS
-  if (lowerTask.includes('agent') || lowerTask.includes('realtor')) {
-    return {
-      text: 'Find Real Estate Agent',
-      url: 'https://www.realtor.com/realestateagents',
-      icon: '🏘️'
-    };
-  }
-
-  // TAX PREPARATION
-  if (lowerTask.includes('tax') && !lowerTask.includes('credit')) {
-    if (lowerTask.includes('w-4') || lowerTask.includes('w4')) {
-      return {
-        text: 'W-4 Calculator',
-        url: 'https://www.irs.gov/individuals/tax-withholding-estimator',
-        icon: '📋'
-      };
-    }
-    if (lowerTask.includes('fsa') || lowerTask.includes('dependent care')) {
-      return {
-        text: 'FSA Info',
-        url: 'https://www.healthcare.gov/have-job-based-coverage/flexible-spending-accounts/',
-        icon: '💳'
-      };
-    }
-    return {
-      text: 'Tax Resources',
-      url: 'https://www.irs.gov/',
-      icon: '📝'
-    };
-  }
-
-  // ESTATE PLANNING
-  if (lowerTask.includes('will') || lowerTask.includes('estate') || lowerTask.includes('beneficiar')) {
-    return {
-      text: 'Create a Will',
-      url: 'https://www.nolo.com/legal-encyclopedia/wills',
-      icon: '📜'
-    };
-  }
-
-  // EMERGENCY FUND ACCOUNTS
-  if (lowerTask.includes('emergency fund')) {
-    return {
-      text: 'Best Savings Accounts',
-      url: 'https://www.nerdwallet.com/best/banking/high-yield-online-savings-accounts',
-      icon: '🚨'
-    };
-  }
-
-  return null;
 }
 
 const CATEGORY_COLORS = {
@@ -370,6 +65,7 @@ const PRIORITY_VARIANTS = {
 export default function FinancialTimeline({
   milestones,
   onMilestoneUpdate,
+  onTaskCompletionChange,
   userProfile,
 }: TimelineProps) {
   const [expandedMilestones, setExpandedMilestones] = useState<Set<string>>(
@@ -433,8 +129,11 @@ export default function FinancialTimeline({
   useEffect(() => {
     if (typeof window !== "undefined") {
       localStorage.setItem("finpath-task-completions", JSON.stringify(taskCompletions));
+
+      // Notify parent component of task completion changes
+      onTaskCompletionChange?.(taskCompletions);
     }
-  }, [taskCompletions]);
+  }, [taskCompletions, onTaskCompletionChange]);
 
   const toggleExpanded = (id: string) => {
     const newExpanded = new Set(expandedMilestones);
@@ -789,10 +488,10 @@ export default function FinancialTimeline({
                                           hidden: { opacity: 0, x: -10 },
                                           show: { opacity: 1, x: 0 },
                                         }}
-                                        className={`flex items-start gap-2 group ${isPinned ? 'bg-yellow-50 dark:bg-yellow-950/10 rounded-md p-2 -m-2' : ''}`}
+                                        className={`grid grid-cols-[1fr_auto] gap-2 items-start group ${isPinned ? 'bg-yellow-50 dark:bg-yellow-950/10 rounded-md p-2 -m-2' : ''}`}
                                       >
                                         <div
-                                          className="flex items-start gap-2 flex-1 cursor-pointer hover:bg-muted/50 rounded-md p-2 -m-2 transition-colors"
+                                          className="flex items-start gap-2 cursor-pointer hover:bg-muted/50 rounded-md p-2 -m-2 transition-colors"
                                           onClick={() => toggleTaskCompletion(milestone.id, taskIndex)}
                                         >
                                           <motion.div
@@ -818,6 +517,21 @@ export default function FinancialTimeline({
 
                                         {/* Action Buttons */}
                                         <div className="flex items-center gap-1 flex-shrink-0">
+                                          {/* Action Link */}
+                                          {taskActionLink && (
+                                            <a
+                                              href={taskActionLink.url}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="flex items-center gap-1 text-xs text-primary hover:underline whitespace-nowrap px-2 py-1 rounded-md hover:bg-primary/10 transition-colors"
+                                              onClick={(e) => e.stopPropagation()}
+                                            >
+                                              <span>{taskActionLink.icon}</span>
+                                              <span className="hidden sm:inline">{taskActionLink.text}</span>
+                                              <ExternalLink className="w-3 h-3" />
+                                            </a>
+                                          )}
+
                                           {/* Pin/Star Button */}
                                           <Button
                                             variant="ghost"
@@ -831,21 +545,6 @@ export default function FinancialTimeline({
                                           >
                                             <Star className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
                                           </Button>
-
-                                          {/* Action Link */}
-                                          {taskActionLink && !isCompleted && (
-                                            <a
-                                              href={taskActionLink.url}
-                                              target="_blank"
-                                              rel="noopener noreferrer"
-                                              className="flex items-center gap-1 text-xs text-primary hover:underline whitespace-nowrap px-2 py-1 rounded-md hover:bg-primary/10 transition-colors"
-                                              onClick={(e) => e.stopPropagation()}
-                                            >
-                                              <span>{taskActionLink.icon}</span>
-                                              <span className="hidden sm:inline">{taskActionLink.text}</span>
-                                              <ExternalLink className="w-3 h-3" />
-                                            </a>
-                                          )}
 
                                           {/* Ask AI Button */}
                                           <Button

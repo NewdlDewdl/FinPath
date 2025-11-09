@@ -128,8 +128,8 @@ function TransitionsSection() {
               show: { opacity: 1, y: 0 },
             }}
           >
-            <Card 
-              className={`p-6 h-full hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer ${item.bgColor} border-2 hover:border-primary/50`}
+            <Card
+              className={`p-6 h-full hover:shadow-2xl hover:-translate-y-2 shadow-lg transition-all duration-300 hover:shadow-primary/20 border-2 hover:border-primary/60 hover:scale-[1.02] cursor-pointer ${item.bgColor}`}
               onClick={() => {
                 const slug = getTransitionSlug(item.label);
                 if (slug) {
@@ -167,7 +167,7 @@ function FeaturesSection() {
     {
       icon: DollarSign,
       title: "Save Thousands",
-      description: "Avoid common mistakes and discover opportunities to save money. Our users save an average of $10,000 in their first year.",
+      description: "Avoid common mistakes and discover opportunities to save money. Financial advisors charge $200/hr for this guidance—we make it accessible.",
       bgColor: "bg-green-100",
       iconColor: "text-green-600",
     },
@@ -290,9 +290,9 @@ function StatsSection() {
   const isInView = useInView(ref, { once: true, amount: 0.5 });
 
   const stats = [
-    { value: "10,000+", label: "People planning their financial future" },
-    { value: "$200/hr", label: "Saved vs. traditional financial advisor" },
-    { value: "$10K", label: "Average savings in first year" },
+    { value: "6", label: "Life transitions covered" },
+    { value: "$200/hr", label: "Cost of traditional financial advisor" },
+    { value: "12 hrs", label: "Built for Capital One Hackathon" },
   ];
 
   return (
@@ -328,28 +328,28 @@ function StatsSection() {
   );
 }
 
-function TestimonialsSection() {
+function BetaProgramSection() {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, amount: 0.2 });
 
-  const testimonials = [
+  const features = [
     {
-      quote: "I wish I had this when we were expecting. Would've saved us $12k in the first year alone.",
-      author: "Sarah M., Seattle",
-      role: "New Parent",
-      color: "border-pink-200 bg-pink-50/50 dark:bg-pink-950/20"
+      title: "Expert-Curated Content",
+      description: "800+ lines of hand-crafted financial research for 6 major life transitions",
+      color: "border-pink-200 bg-pink-50/50 dark:bg-pink-950/20",
+      icon: "📚"
     },
     {
-      quote: "Finally, financial advice that doesn't assume I'm rich or clueless. FinPath met me exactly where I was.",
-      author: "Marcus J., Austin",
-      role: "Career Changer",
-      color: "border-purple-200 bg-purple-50/50 dark:bg-purple-950/20"
+      title: "AI Personalization",
+      description: "Tailored to your income, location, and timeline using advanced prompt engineering",
+      color: "border-purple-200 bg-purple-50/50 dark:bg-purple-950/20",
+      icon: "🤖"
     },
     {
-      quote: "The decision comparison tool for rent vs buy was worth its weight in gold. No more analysis paralysis.",
-      author: "Emily & James, Denver",
-      role: "First-Time Homebuyers",
-      color: "border-blue-200 bg-blue-50/50 dark:bg-blue-950/20"
+      title: "Built in 12 Hours",
+      description: "Capital One Hackathon project—imagine what we could build with resources",
+      color: "border-blue-200 bg-blue-50/50 dark:bg-blue-950/20",
+      icon: "⚡"
     },
   ];
 
@@ -361,9 +361,12 @@ function TestimonialsSection() {
         animate={isInView ? { opacity: 1, y: 0 } : {}}
         transition={{ duration: 0.5 }}
       >
-        <h2 className="text-3xl font-bold mb-4">Real People, Real Results</h2>
-        <p className="text-muted-foreground">
-          Join thousands making smarter financial decisions
+        <Badge variant="outline" className="mb-4 text-sm px-4 py-1">
+          Open Source Hackathon Project
+        </Badge>
+        <h2 className="text-3xl font-bold mb-4">Built for Capital One Challenge</h2>
+        <p className="text-muted-foreground max-w-2xl mx-auto">
+          We created what a $200/hr financial advisor would charge $2,000 for—and made it accessible through technology
         </p>
       </motion.div>
 
@@ -379,7 +382,7 @@ function TestimonialsSection() {
           },
         }}
       >
-        {testimonials.map((testimonial, index) => (
+        {features.map((feature, index) => (
           <motion.div
             key={index}
             variants={{
@@ -387,15 +390,13 @@ function TestimonialsSection() {
               show: { opacity: 1, y: 0 },
             }}
           >
-            <Card className={`p-6 h-full border-2 ${testimonial.color}`}>
+            <Card className={`p-6 h-full border-2 ${feature.color}`}>
               <div className="flex flex-col h-full">
-                <p className="text-lg mb-4 flex-1 leading-relaxed italic">
-                  "{testimonial.quote}"
+                <div className="text-4xl mb-4">{feature.icon}</div>
+                <h3 className="text-xl font-semibold mb-2">{feature.title}</h3>
+                <p className="text-muted-foreground leading-relaxed">
+                  {feature.description}
                 </p>
-                <div className="border-t pt-4">
-                  <p className="font-semibold">{testimonial.author}</p>
-                  <p className="text-sm text-muted-foreground">{testimonial.role}</p>
-                </div>
               </div>
             </Card>
           </motion.div>
@@ -431,8 +432,8 @@ function CTASection({ onGetStarted }: { onGetStarted: () => void }) {
             animate={isInView ? { opacity: 1, y: 0 } : {}}
             transition={{ delay: 0.3, duration: 0.5 }}
           >
-            Join 10,000+ people making smarter financial decisions
-            during life's biggest moments.
+            Experience expert-curated financial guidance, personalized by AI
+            for life's biggest moments.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
@@ -598,8 +599,8 @@ export default function Home() {
       {/* Social Proof */}
       <StatsSection />
 
-      {/* Testimonials */}
-      <TestimonialsSection />
+      {/* Beta Program */}
+      <BetaProgramSection />
 
       {/* CTA */}
       <CTASection onGetStarted={handleGetStarted} />
