@@ -708,7 +708,7 @@ Then replace the footer section (lines 541-553):
         <h4 className="font-semibold mb-4">Connect</h4>
         <div className="space-y-3">
           <a
-            href="https://github.com/yourusername/finpath"
+            href="https://github.com/santib12/Capital_One_Track_UTD"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
@@ -717,13 +717,22 @@ Then replace the footer section (lines 541-553):
             View Source Code
           </a>
           <a
-            href="https://github.com/yourusername"
+            href="https://github.com/NewdlDewdl"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
           >
             <Github className="w-4 h-4 group-hover:scale-110 transition-transform" />
-            GitHub Profile
+            Rohin's GitHub
+          </a>
+          <a
+            href="https://github.com/santib12"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+          >
+            <Github className="w-4 h-4 group-hover:scale-110 transition-transform" />
+            Santiago's GitHub
           </a>
           <div className="flex items-center gap-2 text-sm">
             <Badge variant="outline" className="text-xs">
@@ -758,13 +767,11 @@ Then replace the footer section (lines 541-553):
 
 **Customization Instructions:**
 
-**IMPORTANT:** Replace placeholder GitHub URLs with your actual links:
+**ALREADY CONFIGURED:** GitHub URLs are set to:
 
-1. Line with `https://github.com/yourusername/finpath`:
-   - Replace with your actual repo URL (e.g., `https://github.com/rohin/finpath-hackathon`)
-
-2. Line with `https://github.com/yourusername`:
-   - Replace with your GitHub profile (e.g., `https://github.com/rohin`)
+1. Repository: `https://github.com/santib12/Capital_One_Track_UTD`
+2. Rohin's profile: `https://github.com/NewdlDewdl`
+3. Santiago's profile: `https://github.com/santib12`
 
 **Optional Enhancements:**
 

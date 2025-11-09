@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import { motion, useInView } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,11 +18,28 @@ import {
   ArrowRight,
   DollarSign,
   TrendingUp,
+  Github,
 } from "lucide-react";
+import { supabase, getCurrentUser } from "@/lib/supabase";
+import AuthModal from "@/components/AuthModal";
+import Header from "@/components/Header";
 
 function TransitionsSection() {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, amount: 0.2 });
+  const router = useRouter();
+
+  const getTransitionSlug = (label: string): string => {
+    const slugMap: Record<string, string> = {
+      "Expecting Your First Baby": "first-baby",
+      "Buying Your First Home": "buying-home",
+      "Changing Careers": "career-change",
+      "Getting Married": "getting-married",
+      "Planning for Retirement": "retirement",
+      "Starting a Business": "starting-business",
+    };
+    return slugMap[label] || "";
+  };
 
   const transitions = [
     { 
@@ -111,11 +128,22 @@ function TransitionsSection() {
               show: { opacity: 1, y: 0 },
             }}
           >
-            <Card className={`p-6 h-full hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer ${item.bgColor} border-2 hover:border-primary/50`}>
+            <Card 
+              className={`p-6 h-full hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer ${item.bgColor} border-2 hover:border-primary/50`}
+              onClick={() => {
+                const slug = getTransitionSlug(item.label);
+                if (slug) {
+                  router.push(`/onboarding?transition=${slug}`);
+                }
+              }}
+            >
               <item.icon className={`w-10 h-10 mb-4 ${item.color}`} />
               <h3 className="font-bold text-lg mb-3">{item.label}</h3>
               <p className="text-sm text-muted-foreground mb-4 leading-relaxed">{item.description}</p>
               <p className="text-xs font-semibold text-primary border-t pt-3">💡 {item.stat}</p>
+              <div className="mt-4 flex items-center text-primary text-sm font-medium">
+                Get Started <ArrowRight className="w-4 h-4 ml-1" />
+              </div>
             </Card>
           </motion.div>
         ))}
@@ -211,7 +239,7 @@ function HowItWorksSection() {
   ];
 
   return (
-    <div ref={ref} className="container mx-auto px-4 py-16">
+    <div id="how-it-works" ref={ref} className="container mx-auto px-4 py-16">
       <motion.div
         className="text-center mb-12"
         initial={{ opacity: 0, y: 20 }}
@@ -377,7 +405,7 @@ function TestimonialsSection() {
   );
 }
 
-function CTASection({ router }: { router: any }) {
+function CTASection({ onGetStarted }: { onGetStarted: () => void }) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, amount: 0.5 });
 
@@ -413,7 +441,7 @@ function CTASection({ router }: { router: any }) {
           >
             <Button
               size="lg"
-              onClick={() => router.push("/onboarding")}
+              onClick={onGetStarted}
               className="text-lg px-8 py-6 transition-transform hover:scale-105 active:scale-95"
             >
               <Sparkles className="w-5 h-5 mr-2" />
@@ -428,6 +456,36 @@ function CTASection({ router }: { router: any }) {
 
 export default function Home() {
   const router = useRouter();
+  const [user, setUser] = useState<any>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  useEffect(() => {
+    // Check for existing session
+    getCurrentUser().then(setUser).catch(() => setUser(null));
+
+    // Listen for auth changes
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        setUser(session?.user || null);
+      }
+    );
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleGetStarted = () => {
+    if (user) {
+      router.push("/onboarding");
+    } else {
+      setShowAuthModal(true);
+    }
+  };
+
+  const handleAuthSuccess = () => {
+    router.push("/onboarding");
+  };
 
   // Animation variants
   const containerVariants = {
@@ -446,9 +504,12 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted">
-      {/* Hero Section */}
-      <div className="container mx-auto px-4 py-20">
+    <>
+      <Header onSignInClick={() => setShowAuthModal(true)} />
+
+      <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted">
+        {/* Hero Section */}
+        <div className="container mx-auto px-4 py-20">
         <motion.div
           className="text-center max-w-4xl mx-auto space-y-8"
           variants={containerVariants}
@@ -484,7 +545,7 @@ export default function Home() {
           >
             <Button
               size="lg"
-              onClick={() => router.push("/onboarding")}
+              onClick={handleGetStarted}
               className="text-lg px-8 py-6 transition-transform hover:scale-105 active:scale-95"
             >
               Build My Free Roadmap
@@ -493,6 +554,12 @@ export default function Home() {
             <Button
               size="lg"
               variant="outline"
+              onClick={() => {
+                const element = document.getElementById('how-it-works');
+                if (element) {
+                  element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
               className="text-lg px-8 py-6 transition-transform hover:scale-105 active:scale-95"
             >
               See How It Works
@@ -535,22 +602,134 @@ export default function Home() {
       <TestimonialsSection />
 
       {/* CTA */}
-      <CTASection router={router} />
+      <CTASection onGetStarted={handleGetStarted} />
 
-      {/* Footer */}
-      <footer className="border-t py-8">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <span className="font-semibold text-foreground">FinPath</span>
-            </div>
+        {/* Auth Modal */}
+        <AuthModal
+          open={showAuthModal}
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={handleAuthSuccess}
+        />
+
+        {/* Footer */}
+        <footer className="border-t bg-muted/30">
+        <div className="container mx-auto px-4 py-12">
+          <div className="grid md:grid-cols-3 gap-8 mb-8">
+            {/* Brand Column */}
             <div>
-              Built with AI • Powered by empathy • Designed for your success
+              <div className="flex items-center gap-2 mb-4">
+                <Sparkles className="w-5 h-5 text-primary" />
+                <span className="font-bold text-lg text-foreground">FinPath</span>
+              </div>
+              <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+                AI-powered financial roadmaps for life's biggest transitions.
+                Navigate with confidence, save thousands, achieve your goals.
+              </p>
+              <Badge variant="outline" className="text-xs">
+                🏆 Capital One Best Financial Hack
+              </Badge>
+            </div>
+
+            {/* Quick Links Column */}
+            <div>
+              <h4 className="font-semibold mb-4">Quick Links</h4>
+              <div className="space-y-2 text-sm">
+                <a
+                  href="#how-it-works"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    const element = document.getElementById('how-it-works');
+                    if (element) {
+                      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                  }}
+                  className="block text-muted-foreground hover:text-primary transition-colors"
+                >
+                  How It Works
+                </a>
+                <a
+                  href="/onboarding"
+                  className="block text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Get Started
+                </a>
+                <a
+                  href="https://docs.anthropic.com/en/home"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Powered by Claude AI
+                </a>
+              </div>
+            </div>
+
+            {/* GitHub & Contributors Column */}
+            <div>
+              <h4 className="font-semibold mb-4">Open Source</h4>
+              <div className="space-y-3">
+                <a
+                  href="https://github.com/santib12/Capital_One_Track_UTD"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+                >
+                  <Github className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  <span>View Source Code</span>
+                </a>
+
+                <div className="border-t pt-3">
+                  <p className="text-xs text-muted-foreground mb-2">Built by:</p>
+                  <div className="space-y-2">
+                    <a
+                      href="https://github.com/NewdlDewdl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+                    >
+                      <Github className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                      <span>Rohin (NewdlDewdl)</span>
+                    </a>
+                    <a
+                      href="https://github.com/santib12"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+                    >
+                      <Github className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                      <span>Santiago (santib12)</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Bar */}
+          <div className="border-t pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <span>© 2025 FinPath</span>
+              <span className="hidden md:inline">•</span>
+              <span>Built in 12 hours with Claude AI</span>
+            </div>
+            <div className="flex items-center gap-6">
+              <span className="flex items-center gap-1">
+                Made with ❤️ for financial empowerment
+              </span>
+              <a
+                href="https://www.anthropic.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 hover:text-primary transition-colors"
+              >
+                <Sparkles className="w-3 h-3" />
+                Powered by Claude
+              </a>
             </div>
           </div>
         </div>
       </footer>
-    </div>
+      </div>
+    </>
   );
 }

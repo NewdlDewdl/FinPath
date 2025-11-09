@@ -20,8 +20,17 @@ export default function DecisionComparison({
   aiRecommendation,
   factors,
 }: DecisionComparisonProps) {
+  // Debug logging
+  console.log("DecisionComparison received props:", {
+    question,
+    options,
+    aiRecommendation,
+    factors,
+  });
+
   // Safety check
   if (!options || options.length === 0) {
+    console.log("DecisionComparison: No options available, showing fallback");
     return <div className="text-center text-muted-foreground">No comparison data available</div>;
   }
 

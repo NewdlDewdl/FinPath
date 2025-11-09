@@ -9,7 +9,10 @@ import { Loader2, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { samplePersonas } from "@/lib/sample-data";
+import { supabase } from "@/lib/supabase";
+import Header from "@/components/Header";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -44,9 +47,30 @@ export default function OnboardingPage() {
       const result = await response.json();
       const roadmap = result.data || result; // Handle both response formats
 
-      // Store roadmap in localStorage for demo purposes
+      // Store roadmap in localStorage (fallback)
       localStorage.setItem("finpath-roadmap", JSON.stringify(roadmap));
       localStorage.setItem("finpath-profile", JSON.stringify(profile));
+
+      // Save to Supabase if authenticated
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          await fetch("/api/save-roadmap", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({
+              userProfile: profile,
+              roadmap,
+            }),
+          });
+        }
+      } catch (dbError) {
+        console.error("Failed to save to database:", dbError);
+        // Continue anyway - localStorage is backup
+      }
 
       // Navigate to dashboard
       router.push("/dashboard");
@@ -60,8 +84,11 @@ export default function OnboardingPage() {
 
   if (isGenerating) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
-        <div className="container mx-auto px-4 max-w-4xl">
+      <>
+        <Header />
+
+        <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
+          <div className="container mx-auto px-4 max-w-4xl">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -142,56 +169,81 @@ export default function OnboardingPage() {
               ))}
             </div>
           </div>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
-      <div className="container mx-auto px-4 max-w-4xl">
-        {/* Sample Persona Buttons */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
-        >
-          <Card className="p-6 bg-muted/50 border-2 border-dashed">
-            <h3 className="font-semibold mb-3 text-lg flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              Quick Demo - Use Sample Persona
-            </h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Skip the quiz and instantly see a demo with realistic financial roadmap data
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button 
-                onClick={() => loadSamplePersona('sarah')}
-                variant="outline"
-                className="flex-1 min-w-[200px]"
-              >
-                Sarah - New Parent
-              </Button>
-              <Button 
-                onClick={() => loadSamplePersona('marcus')}
-                variant="outline"
-                className="flex-1 min-w-[200px]"
-              >
-                Marcus - Career Change
-              </Button>
-              <Button 
-                onClick={() => loadSamplePersona('emilyJames')}
-                variant="outline"
-                className="flex-1 min-w-[200px]"
-              >
-                Emily & James - Homebuyers
-              </Button>
-            </div>
-          </Card>
-        </motion.div>
+    <>
+      <Header />
 
-        <LifeTransitionQuiz onComplete={handleQuizComplete} />
+      <div className="min-h-screen bg-gradient-to-b from-background to-muted py-12">
+        <div className="container mx-auto px-4 max-w-4xl">
+        {/* Main quiz form - MAKE THIS PROMINENT */}
+        <div className="mb-8">
+          <div className="text-center mb-8">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+            >
+              <Badge variant="default" className="mb-4">
+                <Sparkles className="w-4 h-4 mr-2" />
+                AI-Powered Personalization
+              </Badge>
+              <h2 className="text-2xl font-bold mb-2">
+                Tell Us About Your Situation
+              </h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                Answer 6 questions and our AI will generate a personalized financial roadmap
+                tailored exactly to your income, location, timeline, and goals.
+              </p>
+            </motion.div>
+          </div>
+
+          <LifeTransitionQuiz onComplete={handleQuizComplete} />
+        </div>
+
+        {/* Sample personas - MOVE TO BOTTOM, MAKE SMALLER */}
+        <div className="mt-12 pt-8 border-t border-muted">
+          <p className="text-sm text-muted-foreground text-center mb-4">
+            Want to see a quick demo first? Try a sample persona:
+          </p>
+          <div className="flex flex-wrap gap-2 justify-center max-w-2xl mx-auto">
+            <Button
+              onClick={() => loadSamplePersona('sarah')}
+              variant="outline"
+              size="sm"
+              className="text-sm"
+            >
+              👶 Sarah - New Parent
+            </Button>
+            <Button
+              onClick={() => loadSamplePersona('marcus')}
+              variant="outline"
+              size="sm"
+              className="text-sm"
+            >
+              💼 Marcus - Career Change
+            </Button>
+            <Button
+              onClick={() => loadSamplePersona('emilyJames')}
+              variant="outline"
+              size="sm"
+              className="text-sm"
+            >
+              🏠 Emily & James - Homebuyers
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground text-center mt-3">
+            Sample personas use pre-generated data for instant demos.
+            For real AI personalization, fill out the form above.
+          </p>
+        </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
